@@ -515,7 +515,8 @@ function canHaveColor(p, color) {
     return !(lastTwo.length === 2 && lastTwo[0] === color && lastTwo[1] === color);
 }
 
-function assignPairColors(p1, p2) {
+function assignPairColors(p1, p2, strict) {
+    if (strict === undefined) strict = true;
     var pref1 = getColorPref(p1);
     var pref2 = getColorPref(p2);
     var white, black;
@@ -543,16 +544,18 @@ function assignPairColors(p1, p2) {
         white = higher; black = (higher === p1) ? p2 : p1;
     }
 
-    // Check for 3 same colors in a row, swap if needed
-    var tries = 0;
-    while ((!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) && tries < 2) {
-        if (canHaveColor(black, 'w') && canHaveColor(white, 'b')) {
-            var tmp = white; white = black; black = tmp;
-        } else { return null; }
-        tries++;
+    if (strict) {
+        // Check for 3 same colors in a row, swap if needed
+        var tries = 0;
+        while ((!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) && tries < 2) {
+            if (canHaveColor(black, 'w') && canHaveColor(white, 'b')) {
+                var tmp = white; white = black; black = tmp;
+            } else { return null; }
+            tries++;
+        }
+        if (!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) return null;
     }
 
-    if (!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) return null;
     return { white: white.id, black: black.id };
 }
 
@@ -665,6 +668,37 @@ function swissPairing(excludeIds) {
                 }
             }
 
+            // Relaxed passes: allow color violations
+            if (!found) {
+                for (var j = 0; j < S2.length; j++) {
+                    var p2 = S2[j];
+                    if (paired[p2.id]) continue;
+                    if (p1.opponents.indexOf(p2.id) >= 0) continue;
+                    var cr = assignPairColors(p1, p2, false);
+                    if (cr) {
+                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        paired[p1.id] = true; paired[p2.id] = true;
+                        used[p1.id] = true; used[p2.id] = true;
+                        found = true; break;
+                    }
+                }
+            }
+
+            if (!found) {
+                for (var k = 0; k < group.length; k++) {
+                    var pk = group[k];
+                    if (paired[pk.id] || pk.id === p1.id) continue;
+                    if (p1.opponents.indexOf(pk.id) >= 0) continue;
+                    var cr = assignPairColors(p1, pk, false);
+                    if (cr) {
+                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        paired[p1.id] = true; paired[pk.id] = true;
+                        used[p1.id] = true; used[pk.id] = true;
+                        found = true; break;
+                    }
+                }
+            }
+
             if (!found) {
                 downfloaters.push(p1);
                 used[p1.id] = true;
@@ -679,17 +713,19 @@ function swissPairing(excludeIds) {
         });
     }
 
-    // Handle remaining unpaired players
+    // Handle remaining unpaired players (try relaxed first, then force)
     var unpaired = tournament.players.filter(function(p) { return !used[p.id]; });
     unpaired.forEach(function(p) { used[p.id] = true; });
 
     // Pair remaining
     for (var i = 0; i < unpaired.length; i += 2) {
         if (i + 1 < unpaired.length) {
-            var cr = assignPairColors(unpaired[i], unpaired[i + 1]);
+            var p1 = unpaired[i];
+            var p2 = unpaired[i + 1];
+            var cr = assignPairColors(p1, p2, false);
             pairings.push({
-                white: cr ? cr.white : unpaired[i].id,
-                black: cr ? cr.black : unpaired[i + 1].id,
+                white: cr ? cr.white : p1.id,
+                black: cr ? cr.black : p2.id,
                 result: null, isBye: false, byeId: null
             });
         }
@@ -714,7 +750,7 @@ function swissPairing(excludeIds) {
                 if (unpaired.length > 0) {
                     var extra = tournament.players.filter(function(p) { return !used[p.id] && p.id !== byeId; });
                     if (extra.length > 0) {
-                        cr2 = assignPairColors(unpaired[0], extra[0]);
+                        cr2 = assignPairColors(unpaired[0], extra[0], false);
                         if (cr2) {
                             pairings.push({ white: cr2.white, black: cr2.black, result: null, isBye: false, byeId: null });
                             used[extra[0].id] = true;
