@@ -407,11 +407,7 @@ function recalculateAll() {
             if (pair.isBye) {
                 var bp = tournament.players.find(function(p) { return p.id === pair.byeId; });
                 if (bp) {
-                    if (pair.isVoluntary && (pair.byePoints === null || pair.byePoints === undefined)) {
-                        bp.colors.push('-'); bp.results.push('bye'); bp.opponents.push(null);
-                        return;
-                    }
-                    var pts = pair.isVoluntary ? pair.byePoints : 1;
+                    var pts = pair.isVoluntary ? (pair.byePoints || 0) : 1;
                     bp.score += pts;
                     bp.colors.push('-');
                     bp.results.push('bye');
@@ -481,10 +477,7 @@ function recalculateAll() {
                 return (pair.isBye && pair.byeId === p.id) || pair.white === p.id || pair.black === p.id;
             });
             if (!pair) return;
-            if (pair.isBye && pair.byeId === p.id) {
-                if (pair.isVoluntary && (pair.byePoints === null || pair.byePoints === undefined)) { /* skip */ }
-                else { acc += pair.isVoluntary ? pair.byePoints : 1; }
-            }
+            if (pair.isBye && pair.byeId === p.id) { acc += pair.isVoluntary ? (pair.byePoints || 0) : 1; }
             else if (pair.white === p.id && pair.result) {
                 acc += pair.result === '1-0' ? 1 : (pair.result === '0.5-0.5' ? 0.5 : 0);
             } else if (pair.black === p.id && pair.result) {
@@ -807,7 +800,7 @@ function generateRound() {
             excludeIds.push(p.id);
             voluntaryByes.push({
                 white: null, black: null, isBye: true, isVoluntary: true,
-                byeId: p.id, result: '1-0', byePoints: null
+                byeId: p.id, result: '1-0', byePoints: 0
             });
         }
     });
@@ -884,7 +877,7 @@ function setByePoints(roundIdx, pairIdx, pts) {
     var round = tournament.rounds[roundIdx];
     if (!round) return;
     var pair = round.pairings[pairIdx];
-    if (!pair || !pair.isBye || !pair.isVoluntary || pts === '') return;
+    if (!pair || !pair.isBye || !pair.isVoluntary) return;
     pair.byePoints = parseFloat(pts);
     recalculateAll();
     saveLS(); render();
@@ -1073,17 +1066,15 @@ function render() {
                 if (p.isBye) {
                     var bp = tournament.players.find(function(pl) { return pl.id === p.byeId; });
                     if (!bp) return;
-                    if (p.isVoluntary && (p.byePoints === null || p.byePoints === undefined)) {
-                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> ' +
-                            '<select class="result-select" onchange="setByePoints(' + rIdx + ',' + pi + ',this.value)">' +
-                            '<option value="">Pts Bye</option>' +
-                            '<option value="1">1</option>' +
-                            '<option value="0.5">0.5</option>' +
-                            '<option value="0">0</option></select></div>';
+                    if (p.isVoluntary) {
+                        var pts = p.byePoints || 0;
+                        var sel = '<select class="result-select" onchange="setByePoints(' + rIdx + ',' + pi + ',this.value)">' +
+                            '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option>' +
+                            '<option value="0.5"' + (pts === 0.5 ? ' selected' : '') + '>0.5</option>' +
+                            '<option value="0"' + (pts === 0 ? ' selected' : '') + '>0</option></select>';
+                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> ' + sel + '</div>';
                     } else {
-                        var pts = p.isVoluntary ? p.byePoints : 1;
-                        var label = p.isVoluntary ? 'Bye vol. (' + fmtScore(pts) + ')' : 'BYE';
-                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> ' + label + ' <span style="color:#d4a017;">' + fmtScore(pts) + '</span></div>';
+                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> BYE <span style="color:#d4a017;">1</span></div>';
                     }
                     return;
                 }
@@ -1127,13 +1118,9 @@ function render() {
             r.pairings.forEach(function(p) {
                 if (p.isBye) {
                     var bp = tournament.players.find(function(pl) { return pl.id === p.byeId; });
-                    if (p.isVoluntary && (p.byePoints === null || p.byePoints === undefined)) {
-                        hHtml += '<div class="round-pairing"><span>' + (bp ? esc(bp.name) + ' ' : '') + 'BYE(?)</span><span style="color:#d4a017;">?</span></div>';
-                    } else {
-                        var pts = p.isVoluntary ? p.byePoints : 1;
-                        var label = p.isVoluntary ? 'BYE(' + fmtScore(pts) + ')' : 'BYE';
-                        hHtml += '<div class="round-pairing"><span>' + (bp ? esc(bp.name) + ' ' + label : label) + '</span><span style="color:#d4a017;">' + fmtScore(pts) + '</span></div>';
-                    }
+                    var pts = p.isVoluntary ? (p.byePoints || 0) : 1;
+                    var label = p.isVoluntary ? 'BYE(' + fmtScore(pts) + ')' : 'BYE';
+                    hHtml += '<div class="round-pairing"><span>' + (bp ? esc(bp.name) + ' ' + label : label) + '</span><span style="color:#d4a017;">' + fmtScore(pts) + '</span></div>';
                     return;
                 }
                 var w = tournament.players.find(function(pl) { return pl.id === p.white; });
