@@ -225,7 +225,7 @@ tr.bronze td{background:rgba(205,127,50,.04)!important}
         <table><thead><tr>
             <th>#</th><th>Jugador</th><th style="text-align:center;">Pt</th><th style="text-align:center;">ELO</th>
             <th style="text-align:center;">Buch</th><th style="text-align:center;">SB</th>
-            <th style="text-align:center;">Prog</th><th style="text-align:center;">Col</th><th></th>
+            <th style="text-align:center;">Prog</th><th></th>
         </tr></thead><tbody id="playersTable"><tr><td colspan="9" class="empty-state"><p>Anade jugadores para comenzar</p></td></tr></tbody></table>
     </div>
 </div>
@@ -495,65 +495,8 @@ function sortRanking(a, b) {
     return (a.name + ' ' + a.surname).localeCompare(b.name + ' ' + b.surname);
 }
 
-function getColorPref(p) {
-    var wc = 0, bc = 0;
-    p.colors.forEach(function(c) { if (c === 'w') wc++; else if (c === 'b') bc++; });
-    var diff = wc - bc;
-    var last = p.colors.length > 0 ? p.colors[p.colors.length - 1] : null;
-    if (Math.abs(diff) >= 2) return { level: 3, wants: diff > 0 ? 'b' : 'w' };
-    if (Math.abs(diff) === 1) return { level: 2, wants: diff > 0 ? 'b' : 'w' };
-    if (last === 'w') return { level: 1, wants: 'b' };
-    if (last === 'b') return { level: 1, wants: 'w' };
-    return { level: 0, wants: null };
-}
-
-function canHaveColor(p, color) {
-    var lastTwo = p.colors.slice(-2);
-    return !(lastTwo.length === 2 && lastTwo[0] === color && lastTwo[1] === color);
-}
-
-function assignPairColors(p1, p2, strict) {
-    if (strict === undefined) strict = true;
-    var pref1 = getColorPref(p1);
-    var pref2 = getColorPref(p2);
-    var white, black;
-
-    if (pref1.wants !== null && pref2.wants !== null && pref1.wants !== pref2.wants) {
-        if (pref1.wants === 'w') { white = p1; black = p2; }
-        else { white = p2; black = p1; }
-    } else if (pref1.wants !== null && pref2.wants === null) {
-        if (pref1.wants === 'w') { white = p1; black = p2; }
-        else { white = p2; black = p1; }
-    } else if (pref2.wants !== null && pref1.wants === null) {
-        if (pref2.wants === 'w') { white = p2; black = p1; }
-        else { white = p1; black = p2; }
-    } else if (pref1.wants === pref2.wants && pref1.wants !== null) {
-        var higher = sortRanking(p1, p2) <= 0 ? p1 : p2;
-        if (higher === p1) {
-            white = pref1.wants === 'w' ? p1 : p2;
-            black = pref1.wants === 'w' ? p2 : p1;
-        } else {
-            white = pref2.wants === 'w' ? p2 : p1;
-            black = pref2.wants === 'w' ? p1 : p2;
-        }
-    } else {
-        var higher = sortRanking(p1, p2) <= 0 ? p1 : p2;
-        white = higher; black = (higher === p1) ? p2 : p1;
-    }
-
-    if (strict) {
-        // Check for 3 same colors in a row, swap if needed
-        var tries = 0;
-        while ((!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) && tries < 2) {
-            if (canHaveColor(black, 'w') && canHaveColor(white, 'b')) {
-                var tmp = white; white = black; black = tmp;
-            } else { return null; }
-            tries++;
-        }
-        if (!canHaveColor(white, 'w') || !canHaveColor(black, 'b')) return null;
-    }
-
-    return { white: white.id, black: black.id };
+function assignPairColors(p1, p2) {
+    return { white: p1.id, black: p2.id };
 }
 
 // ── FIDE SWISS PAIRING ENGINE ────────────────────────────────────────────────
@@ -987,11 +930,6 @@ function render() {
     var rows = '';
     sorted.forEach(function(p, i) {
         var cls = i === 0 ? 'gold' : (i === 1 ? 'silver' : (i === 2 ? 'bronze' : ''));
-        var colors = (p.colors || []).map(function(c) {
-            return c === 'w' ? '<span class="color-dot w">&#9822;</span>' :
-                   c === 'b' ? '<span class="color-dot b">&#9822;</span>' :
-                   '<span class="color-dot -">B</span>';
-        }).join('');
         rows += '<tr class="' + cls + '"><td>' + (i + 1) + '</td>' +
             '<td><strong>' + esc(p.name) + ' ' + esc(p.surname) + '</strong></td>' +
             '<td style="text-align:center;font-weight:700;">' + fmtScore(p.score) + '</td>' +
@@ -999,7 +937,6 @@ function render() {
             '<td style="text-align:center;">' + p.buchholz.toFixed(1) + '</td>' +
             '<td style="text-align:center;">' + p.sb.toFixed(1) + '</td>' +
             '<td style="text-align:center;">' + p.progress.toFixed(1) + '</td>' +
-            '<td style="text-align:center;font-size:10px;">' + colors + '</td>' +
             '<td><button class="btn-icon" onclick="removePlayer(' + p.id + ')" title="Eliminar">&times;</button></td></tr>';
     });
     pt.innerHTML = rows || '<tr><td colspan="9" class="empty-state"><p>Anade jugadores para comenzar</p></td></tr>';
