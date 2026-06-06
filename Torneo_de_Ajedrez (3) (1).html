@@ -407,8 +407,7 @@ function recalculateAll() {
             if (pair.isBye) {
                 var bp = tournament.players.find(function(p) { return p.id === pair.byeId; });
                 if (bp) {
-                    var pts = pair.isVoluntary ? (pair.byePoints || 0) : 1;
-                    bp.score += pts;
+                    bp.score += pair.byeScore;
                     bp.colors.push('-');
                     bp.results.push('bye');
                     bp.opponents.push(null);
@@ -418,19 +417,20 @@ function recalculateAll() {
             }
             var w = tournament.players.find(function(p) { return p.id === pair.white; });
             var b = tournament.players.find(function(p) { return p.id === pair.black; });
-            if (!w || !b || !pair.result) return;
+            if (!w || !b) return;
             w.opponents.push(b.id); b.opponents.push(w.id);
             w.colors.push('w'); b.colors.push('b');
-            if (pair.result === '1-0') {
-                w.score += 1; w.wins++; b.losses++;
-                w.results.push('1-0'); b.results.push('0-1');
-            } else if (pair.result === '0-1') {
-                b.score += 1; b.wins++; w.losses++;
-                w.results.push('0-1'); b.results.push('1-0');
-            } else if (pair.result === '0.5-0.5') {
-                w.score += 0.5; b.score += 0.5;
-                w.draws++; b.draws++;
-                w.results.push('0.5-0.5'); b.results.push('0.5-0.5');
+            if (pair.whiteScore !== null && pair.whiteScore !== undefined && pair.blackScore !== null && pair.blackScore !== undefined) {
+                w.score += pair.whiteScore;
+                b.score += pair.blackScore;
+                w.results.push(fmtScore(pair.whiteScore));
+                b.results.push(fmtScore(pair.blackScore));
+                if (pair.whiteScore > pair.blackScore) { w.wins++; b.losses++; }
+                else if (pair.whiteScore < pair.blackScore) { w.losses++; b.wins++; }
+                else { w.draws++; b.draws++; }
+            } else {
+                w.results.push('?');
+                b.results.push('?');
             }
         });
     });
@@ -442,11 +442,11 @@ function recalculateAll() {
             if (pair.isBye) return;
             var w = tournament.players.find(function(p) { return p.id === pair.white; });
             var b = tournament.players.find(function(p) { return p.id === pair.black; });
-            if (!w || !b || !pair.result) return;
+            if (!w || !b || pair.whiteScore === null || pair.whiteScore === undefined || pair.blackScore === null || pair.blackScore === undefined) return;
             w.buchholz += b.score; b.buchholz += w.score;
-            if (pair.result === '1-0') w.sb += b.score;
-            else if (pair.result === '0-1') b.sb += w.score;
-            else if (pair.result === '0.5-0.5') { w.sb += b.score / 2; b.sb += w.score / 2; }
+            if (pair.whiteScore > pair.blackScore) w.sb += b.score;
+            else if (pair.blackScore > pair.whiteScore) b.sb += w.score;
+            else { w.sb += b.score / 2; b.sb += w.score / 2; }
         });
     });
 
@@ -477,12 +477,9 @@ function recalculateAll() {
                 return (pair.isBye && pair.byeId === p.id) || pair.white === p.id || pair.black === p.id;
             });
             if (!pair) return;
-            if (pair.isBye && pair.byeId === p.id) { acc += pair.isVoluntary ? (pair.byePoints || 0) : 1; }
-            else if (pair.white === p.id && pair.result) {
-                acc += pair.result === '1-0' ? 1 : (pair.result === '0.5-0.5' ? 0.5 : 0);
-            } else if (pair.black === p.id && pair.result) {
-                acc += pair.result === '0-1' ? 1 : (pair.result === '0.5-0.5' ? 0.5 : 0);
-            }
+            if (pair.isBye && pair.byeId === p.id) { acc += pair.byeScore; }
+            else if (pair.white === p.id && pair.whiteScore !== null && pair.whiteScore !== undefined) { acc += pair.whiteScore; }
+            else if (pair.black === p.id && pair.blackScore !== null && pair.blackScore !== undefined) { acc += pair.blackScore; }
             p.progress += acc;
         });
     });
@@ -761,7 +758,7 @@ function swissPairing(excludeIds) {
                     downfloaters.push(unpaired[0]);
                 }
             }
-            pairings.push({ white: null, black: null, result: '1-0', isBye: true, byeId: byePlayer.id });
+            pairings.push({ white: null, black: null, isBye: true, byeId: byePlayer.id, byeScore: 0 });
         }
     }
 
@@ -800,7 +797,7 @@ function generateRound() {
             excludeIds.push(p.id);
             voluntaryByes.push({
                 white: null, black: null, isBye: true, isVoluntary: true,
-                byeId: p.id, result: '1-0', byePoints: 0
+                byeId: p.id, byeScore: 0
             });
         }
     });
@@ -818,7 +815,7 @@ function generateRound() {
             excludeIds.push(soloPlayer.id);
             voluntaryByes.push({
                 white: null, black: null, isBye: true, isVoluntary: true,
-                byeId: soloPlayer.id, result: '1-0', byePoints: 0.5
+                byeId: soloPlayer.id, byeScore: 0
             });
             remaining = 0;
         }
@@ -853,34 +850,23 @@ function undoLastRound() {
     notify('Ultima ronda eliminada');
 }
 
-function setResult(roundIdx, pairIdx, result) {
+function setPlayerScore(roundIdx, pairIdx, color, pts) {
     var round = tournament.rounds[roundIdx];
     if (!round) return;
     var pair = round.pairings[pairIdx];
-    if (!pair || pair.isBye) return;
-    pair.result = result;
-    recalculateAll();
-    saveLS(); render();
+    if (!pair || pair.isBye || pts === '') return;
+    if (color === 'white') { pair.whiteScore = parseFloat(pts); }
+    else { pair.blackScore = parseFloat(pts); }
+    recalculateAll(); saveLS(); render();
 }
 
-function editResult(roundIdx, pairIdx) {
+function setByeScore(roundIdx, pairIdx, pts) {
     var round = tournament.rounds[roundIdx];
     if (!round) return;
     var pair = round.pairings[pairIdx];
-    if (!pair || pair.isBye) return;
-    pair.result = null;
-    recalculateAll();
-    saveLS(); render();
-}
-
-function setByePoints(roundIdx, pairIdx, pts) {
-    var round = tournament.rounds[roundIdx];
-    if (!round) return;
-    var pair = round.pairings[pairIdx];
-    if (!pair || !pair.isBye || !pair.isVoluntary) return;
-    pair.byePoints = parseFloat(pts);
-    recalculateAll();
-    saveLS(); render();
+    if (!pair || !pair.isBye || pts === '') return;
+    pair.byeScore = parseFloat(pts);
+    recalculateAll(); saveLS(); render();
 }
 
 function resetTournament() {
@@ -1033,9 +1019,8 @@ function render() {
             var cls = i === 0 ? 'gold' : (i === 1 ? 'silver' : (i === 2 ? 'bronze' : ''));
             var results = (p.results || []).map(function(r) {
                 return r === 'bye' ? '<span class="badge-result" style="background:#d4a017;color:#1a1a2e;">BYE</span>' :
-                       r === '1-0' ? '<span class="text-win">1</span>' :
-                       r === '0-1' ? '<span class="text-loss">0</span>' :
-                       '<span class="text-draw">&frac12;</span>';
+                       r === '?' ? '<span style="color:#666;">?</span>' :
+                       '<span style="font-weight:600;">' + r + '</span>';
             }).join(' ');
             sRows += '<tr class="' + cls + '"><td>' + (i+1) + '</td>' +
                 '<td>' + esc(p.name) + ' ' + esc(p.surname) + (p.rating ? ' <span style="color:#555;font-size:11px;">(' + p.rating + ')</span>' : '') + '</td>' +
@@ -1066,39 +1051,35 @@ function render() {
                 if (p.isBye) {
                     var bp = tournament.players.find(function(pl) { return pl.id === p.byeId; });
                     if (!bp) return;
-                    if (p.isVoluntary) {
-                        var pts = p.byePoints || 0;
-                        var sel = '<select class="result-select" onchange="setByePoints(' + rIdx + ',' + pi + ',this.value)">' +
-                            '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option>' +
-                            '<option value="0.5"' + (pts === 0.5 ? ' selected' : '') + '>0.5</option>' +
-                            '<option value="0"' + (pts === 0 ? ' selected' : '') + '>0</option></select>';
-                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> ' + sel + '</div>';
-                    } else {
-                        html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> BYE <span style="color:#d4a017;">1</span></div>';
-                    }
+                    var pts = p.byeScore || 0;
+                    var sel = '<select class="result-select" onchange="setByeScore(' + rIdx + ',' + pi + ',this.value)">' +
+                        '<option value="3"' + (pts === 3 ? ' selected' : '') + '>3</option>' +
+                        '<option value="2"' + (pts === 2 ? ' selected' : '') + '>2</option>' +
+                        '<option value="1.5"' + (pts === 1.5 ? ' selected' : '') + '>1.5</option>' +
+                        '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option></select>';
+                    html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> Bye ' + sel + '</div>';
                     return;
                 }
                 var w = tournament.players.find(function(pl) { return pl.id === p.white; });
                 var b = tournament.players.find(function(pl) { return pl.id === p.black; });
                 if (!w || !b) return;
-                var hasResult = p.result !== null;
+                var ws = (p.whiteScore !== null && p.whiteScore !== undefined) ? p.whiteScore : 0;
+                var bs = (p.blackScore !== null && p.blackScore !== undefined) ? p.blackScore : 0;
                 html += '<div class="pairing-card">' +
                     '<div class="p-white"><span class="text-white">&#9812;</span> <span class="p-name"><strong>' + esc(w.name) + ' ' + esc(w.surname) + '</strong></span> <span class="p-score">(' + fmtScore(w.score) + ')</span></div>' +
-                    '<div class="p-mid">';
-                if (hasResult) {
-                    html += '<span class="result-display" onclick="editResult(' + rIdx + ',' + pi + ')" title="Clic para editar" style="font-weight:700;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;border:1px solid rgba(212,168,67,.15);background:rgba(212,168,67,.06);transition:background .15s;">' +
-                        (p.result === '1-0' ? '<span class="text-win">1-0</span>' :
-                         p.result === '0-1' ? '<span class="text-loss">0-1</span>' :
-                         '<span class="text-draw">&frac12;-&frac12;</span>') +
-                        '</span>';
-                } else {
-                    html += '<select class="result-select" onchange="setResult(' + rIdx + ',' + pi + ',this.value)">' +
-                        '<option value="">Resultado</option>' +
-                        '<option value="1-0">1-0</option>' +
-                        '<option value="0-1">0-1</option>' +
-                        '<option value="0.5-0.5">&frac12;-&frac12;</option></select>';
-                }
-                html += '</div>' +
+                    '<div class="p-mid">' +
+                    '<select class="result-select" onchange="setPlayerScore(' + rIdx + ',' + pi + ',\'white\',this.value)">' +
+                    '<option value="3"' + (ws === 3 ? ' selected' : '') + '>3</option>' +
+                    '<option value="2"' + (ws === 2 ? ' selected' : '') + '>2</option>' +
+                    '<option value="1.5"' + (ws === 1.5 ? ' selected' : '') + '>1.5</option>' +
+                    '<option value="1"' + (ws === 1 ? ' selected' : '') + '>1</option></select>' +
+                    '<span style="margin:0 4px;color:var(--tx3);font-weight:700;">vs</span>' +
+                    '<select class="result-select" onchange="setPlayerScore(' + rIdx + ',' + pi + ',\'black\',this.value)">' +
+                    '<option value="3"' + (bs === 3 ? ' selected' : '') + '>3</option>' +
+                    '<option value="2"' + (bs === 2 ? ' selected' : '') + '>2</option>' +
+                    '<option value="1.5"' + (bs === 1.5 ? ' selected' : '') + '>1.5</option>' +
+                    '<option value="1"' + (bs === 1 ? ' selected' : '') + '>1</option></select>' +
+                    '</div>' +
                     '<div class="p-black"><span class="text-black">&#9818;</span> <span class="p-name"><strong>' + esc(b.name) + ' ' + esc(b.surname) + '</strong></span> <span class="p-score">(' + fmtScore(b.score) + ')</span></div>' +
                     '</div>';
             });
@@ -1118,20 +1099,17 @@ function render() {
             r.pairings.forEach(function(p) {
                 if (p.isBye) {
                     var bp = tournament.players.find(function(pl) { return pl.id === p.byeId; });
-                    var pts = p.isVoluntary ? (p.byePoints || 0) : 1;
-                    var label = p.isVoluntary ? 'BYE(' + fmtScore(pts) + ')' : 'BYE';
-                    hHtml += '<div class="round-pairing"><span>' + (bp ? esc(bp.name) + ' ' + label : label) + '</span><span style="color:#d4a017;">' + fmtScore(pts) + '</span></div>';
+                    var pts = p.byeScore || 0;
+                    hHtml += '<div class="round-pairing"><span>' + (bp ? esc(bp.name) + ' ' : '') + 'BYE</span><span style="color:#d4a017;">' + fmtScore(pts) + '</span></div>';
                     return;
                 }
                 var w = tournament.players.find(function(pl) { return pl.id === p.white; });
                 var b = tournament.players.find(function(pl) { return pl.id === p.black; });
                 if (!w || !b) return;
+                var ws = (p.whiteScore !== null && p.whiteScore !== undefined) ? fmtScore(p.whiteScore) : '?';
+                var bs = (p.blackScore !== null && p.blackScore !== undefined) ? fmtScore(p.blackScore) : '?';
                 hHtml += '<div class="round-pairing"><span><span class="text-white">&#9812;</span> ' + esc(w.name) + ' ' + esc(w.surname) +
-                    ' - <span class="text-black">&#9818;</span> ' + esc(b.name) + ' ' + esc(b.surname) + '</span><span>' +
-                    (p.result === '1-0' ? '<span class="text-win">1-0</span>' :
-                     p.result === '0-1' ? '<span class="text-loss">0-1</span>' :
-                     p.result === '0.5-0.5' ? '<span class="text-draw">&frac12;-&frac12;</span>' :
-                     '<span style="color:#666;">?</span>') + '</span></div>';
+                    ' - <span class="text-black">&#9818;</span> ' + esc(b.name) + ' ' + esc(b.surname) + '</span><span>' + ws + '-' + bs + '</span></div>';
             });
             hHtml += '</div>';
         }
