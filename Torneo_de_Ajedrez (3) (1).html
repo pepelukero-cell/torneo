@@ -629,7 +629,7 @@ function swissPairing(excludeIds) {
                 if (p1.opponents.indexOf(p2.id) >= 0) continue;
                 var cr = assignPairColors(p1, p2);
                 if (cr) {
-                    pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                    pairings.push({ white: cr.white, black: cr.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                     paired[p1.id] = true; paired[p2.id] = true;
                     used[p1.id] = true; used[p2.id] = true;
                     found = true; break;
@@ -642,7 +642,7 @@ function swissPairing(excludeIds) {
                     if (p1.opponents.indexOf(S1[i2].id) >= 0) continue;
                     var cr = assignPairColors(p1, S1[i2]);
                     if (cr) {
-                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        pairings.push({ white: cr.white, black: cr.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                         paired[p1.id] = true; paired[S1[i2].id] = true;
                         used[p1.id] = true; used[S1[i2].id] = true;
                         found = true; break;
@@ -657,7 +657,7 @@ function swissPairing(excludeIds) {
                     if (p1.opponents.indexOf(pk.id) >= 0) continue;
                     var cr = assignPairColors(p1, pk);
                     if (cr) {
-                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        pairings.push({ white: cr.white, black: cr.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                         paired[p1.id] = true; paired[pk.id] = true;
                         used[p1.id] = true; used[pk.id] = true;
                         found = true; break;
@@ -673,7 +673,7 @@ function swissPairing(excludeIds) {
                     if (p1.opponents.indexOf(p2.id) >= 0) continue;
                     var cr = assignPairColors(p1, p2, false);
                     if (cr) {
-                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        pairings.push({ white: cr.white, black: cr.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                         paired[p1.id] = true; paired[p2.id] = true;
                         used[p1.id] = true; used[p2.id] = true;
                         found = true; break;
@@ -688,7 +688,7 @@ function swissPairing(excludeIds) {
                     if (p1.opponents.indexOf(pk.id) >= 0) continue;
                     var cr = assignPairColors(p1, pk, false);
                     if (cr) {
-                        pairings.push({ white: cr.white, black: cr.black, result: null, isBye: false, byeId: null });
+                        pairings.push({ white: cr.white, black: cr.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                         paired[p1.id] = true; paired[pk.id] = true;
                         used[p1.id] = true; used[pk.id] = true;
                         found = true; break;
@@ -723,7 +723,7 @@ function swissPairing(excludeIds) {
             pairings.push({
                 white: cr ? cr.white : p1.id,
                 black: cr ? cr.black : p2.id,
-                result: null, isBye: false, byeId: null
+                whiteScore: 2, blackScore: 2, isBye: false, byeId: null
             });
         }
     }
@@ -749,7 +749,7 @@ function swissPairing(excludeIds) {
                     if (extra.length > 0) {
                         cr2 = assignPairColors(unpaired[0], extra[0], false);
                         if (cr2) {
-                            pairings.push({ white: cr2.white, black: cr2.black, result: null, isBye: false, byeId: null });
+                            pairings.push({ white: cr2.white, black: cr2.black, whiteScore: 2, blackScore: 2, isBye: false, byeId: null });
                             used[extra[0].id] = true;
                         }
                     }
