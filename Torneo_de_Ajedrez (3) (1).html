@@ -758,7 +758,7 @@ function swissPairing(excludeIds) {
                     downfloaters.push(unpaired[0]);
                 }
             }
-            pairings.push({ white: null, black: null, isBye: true, byeId: byePlayer.id, byeScore: 0 });
+            pairings.push({ white: null, black: null, isBye: true, byeId: byePlayer.id, byeScore: 2 });
         }
     }
 
@@ -1052,11 +1052,19 @@ function render() {
                     var bp = tournament.players.find(function(pl) { return pl.id === p.byeId; });
                     if (!bp) return;
                     var pts = p.byeScore || 0;
-                    var sel = '<select class="result-select" onchange="setByeScore(' + rIdx + ',' + pi + ',this.value)">' +
-                        '<option value="3"' + (pts === 3 ? ' selected' : '') + '>3</option>' +
-                        '<option value="2"' + (pts === 2 ? ' selected' : '') + '>2</option>' +
-                        '<option value="1.5"' + (pts === 1.5 ? ' selected' : '') + '>1.5</option>' +
-                        '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option></select>';
+                    var sel;
+                    if (p.isVoluntary) {
+                        sel = '<select class="result-select" onchange="setByeScore(' + rIdx + ',' + pi + ',this.value)">' +
+                            '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option>' +
+                            '<option value="0.5"' + (pts === 0.5 ? ' selected' : '') + '>0.5</option>' +
+                            '<option value="0"' + (pts === 0 ? ' selected' : '') + '>0</option></select>';
+                    } else {
+                        sel = '<select class="result-select" onchange="setByeScore(' + rIdx + ',' + pi + ',this.value)">' +
+                            '<option value="3"' + (pts === 3 ? ' selected' : '') + '>3</option>' +
+                            '<option value="2"' + (pts === 2 ? ' selected' : '') + '>2</option>' +
+                            '<option value="1.5"' + (pts === 1.5 ? ' selected' : '') + '>1.5</option>' +
+                            '<option value="1"' + (pts === 1 ? ' selected' : '') + '>1</option></select>';
+                    }
                     html += '<div class="pairing-card bye-card"><span style="color:#d4a017;">&#9733;</span> <strong>' + esc(bp.name) + ' ' + esc(bp.surname) + '</strong> Bye ' + sel + '</div>';
                     return;
                 }
